@@ -1,0 +1,19 @@
+# Downloaded/generated data (regenerable via rake)
+/catalog/iso_deliverables_metadata.jsonl
+/cache/
+/dataset/
+/dataset.zip
+
+# Build artifacts
+/.bundle/
+/pkg/
+/spec/reports/
+/tmp/
+*.gem
+Gemfile.lock
+
+# Temp/internal
+/OracleResponse.md
+/.omo/
+/.ruby-lsp/
+.DS_Store

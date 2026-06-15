@@ -1,0 +1,91 @@
+# Deliverables with zero extracted terms.
+#
+# Three categories (MECE):
+#   obp_no_sts       — OBP has no STS XML for this URN (fetch fails, empty cache dir)
+#   obp_truncated    — OBP STS XML exists but preview only includes front matter;
+#                      the terms clause is behind the ISO paywall
+#   no_terms_defined — Terms clause exists in the document but defines zero terms
+#
+# Each entry:
+#   deliverable:    cache directory name
+#   superseded_by:  array of cache dir names whose terms cover the same concepts
+#                   (empty array = permanent gap, no alternate source)
+#   note:           human-readable explanation
+#
+# Total deliverables in cache: ~148
+# Zero-term deliverables:       18
+#   Permanent gaps:              5 (OBP preview truncated, no newer edition)
+#   Covered by newer editions:  10 (terms available via superseding edition)
+#   Genuinely no terms:          3 (correct — standard defines none)
+
+obp_no_sts:
+  - deliverable: ISO-19111-2003
+    superseded_by: [ISO-19111-2007, ISO-19111-2019]
+    note: "OBP has no STS XML for the 2003 edition. Terms available via 2007 and 2019 editions."
+
+  - deliverable: ISO-19117-2005
+    superseded_by: [ISO-19117-2012]
+    note: "OBP has no STS XML for the 2005 edition. Terms available via 2012 edition."
+
+  - deliverable: ISO-19118-2005
+    superseded_by: [ISO-19118-2011]
+    note: "OBP has no STS XML for the 2005 edition. Terms available via 2011 edition."
+
+  - deliverable: ISO-19162-2015
+    superseded_by: [ISO-19162-2019]
+    note: "OBP has no STS XML for the 2015 edition. Terms available via 2019 edition."
+
+  - deliverable: ISO-6709-1983
+    superseded_by: [ISO-6709-2008, ISO-6709-2022]
+    note: "OBP has no STS XML for the 1983 edition. Terms available via 2008 and 2022 editions."
+
+obp_truncated:
+  - deliverable: ISO-19108-2002
+    superseded_by: []
+    note: "OBP preview truncated (front matter only). No newer edition — permanent gap."
+
+  - deliverable: ISO-19123-2005
+    superseded_by: [ISO-19123-1-2023, ISO-19123-2-2018]
+    note: "OBP preview truncated. Terms available via 19123-1:2023 and 19123-2:2018."
+
+  - deliverable: ISO-19126-2009
+    superseded_by: [ISO-19126-2021]
+    note: "OBP preview truncated. Terms available via 2021 edition."
+
+  - deliverable: ISO-19135-2005
+    superseded_by: [ISO-19135-1-2015, ISO-19135-2026]
+    note: "OBP preview truncated. Terms available via 19135-1:2015 and 19135:2026."
+
+  - deliverable: ISO-19136-2007
+    superseded_by: [ISO-19136-1-2020, ISO-19136-2-2015]
+    note: "OBP preview truncated. Terms available via 19136-1:2020 and 19136-2:2015."
+
+  - deliverable: ISO-19137-2007
+    superseded_by: []
+    note: "OBP preview truncated (front matter only). No newer edition — permanent gap."
+
+  - deliverable: ISO-19141-2008
+    superseded_by: []
+    note: "OBP preview truncated (front matter only). No newer edition — permanent gap."
+
+  - deliverable: ISO-19144-1-2009
+    superseded_by: []
+    note: "OBP preview truncated (front matter only). No newer edition — permanent gap."
+
+  - deliverable: ISO-19152-2012
+    superseded_by: [ISO-19152-1-2024, ISO-19152-2-2025, ISO-19152-3-2024, ISO-19152-4-2025, ISO-19152-5-2025]
+    note: "OBP preview truncated. Standard was split into multi-part 2024/2025 editions with terms."
+
+  - deliverable: ISO-TR-19121-2000
+    superseded_by: []
+    note: "OBP preview truncated (front matter only). Technical Report never revised — permanent gap."
+
+no_terms_defined:
+  - deliverable: ISO-19149-2011
+    note: "Terms clause delegates all definitions to ISO/IEC 21000."
+
+  - deliverable: ISO-TR-19169-2021
+    note: "Terms clause states: \"No terms and definitions are listed in this document.\""
+
+  - deliverable: ISO-TS-19127-2005
+    note: "Terms clause delegates all definitions to ISO 19111 and ISO 19135."

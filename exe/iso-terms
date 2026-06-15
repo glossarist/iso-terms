@@ -1,0 +1,9 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "bundler/setup"
+
+$LOAD_PATH.unshift(File.join(__dir__, "..", "lib"))
+require "iso_terms"
+
+IsoTerms::CLI.start(ARGV)
