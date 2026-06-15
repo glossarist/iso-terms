@@ -5,9 +5,9 @@ require "fileutils"
 require "net/http"
 require "uri"
 
-module IsoTerms
-  VERSION = "0.1.0"
+require_relative "iso_terms/version"
 
+module IsoTerms
   autoload :Builder,  "#{__dir__}/iso_terms/builder"
   autoload :CLI,      "#{__dir__}/iso_terms/cli"
   autoload :Catalog,  "#{__dir__}/iso_terms/catalog"

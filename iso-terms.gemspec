@@ -30,7 +30,7 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_dependency "glossarist", "~> 2.8"
-  spec.add_dependency "obp-access", "~> 0.1"
+  spec.add_dependency "obp-access", "~> 0.1.4"
   spec.add_dependency "thor", "~> 1.3"
 
   spec.add_development_dependency "rake", "~> 13.0"
