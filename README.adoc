@@ -26,11 +26,49 @@ ISO Open Data ──► catalog/  (metadata JSONL, ~50k deliverables)
                   dataset/*.yaml  (grouped YAML: 1 file, all languages)
 ```
 
-| Stage   | Input          | Output     | Network |
-|---------|----------------|------------|---------|
-| Catalog | ISO Open Data  | `catalog/` | ~1 min  |
-| Fetch   | `catalog/`     | `cache/`   | varies  |
-| Build   | `cache/`       | `dataset/` | none    |
+[cols="1,1,2,2,1", width=100%]
+|===
+| Stage   | Class              | Input          | Output     | Network
+
+| Catalog | `IsoTerms::Catalog`  | ISO Open Data  | `catalog/` | ~1 min
+| Fetch   | `IsoTerms::Fetcher`  | `catalog/`     | `cache/`   | varies
+| Build   | `IsoTerms::Builder`  | `cache/`       | `dataset/` | none
+|===
+
+=== Stages
+
+*Catalog* downloads the ISO Open Data deliverables metadata — a single JSONL
+file (~50k entries) cached at `catalog/iso_deliverables_metadata.jsonl`.
+Selection by committee or reference list happens in memory after download;
+switching committees does not require re-downloading. See <<selection-modes>>.
+
+*Fetch* downloads STS XML from the ISO Online Browsing Platform for each
+selected deliverable and language. Files land at
+`cache/<reference>/<lang>.xml`. The OBP assigns per-deliverable version
+segments (`v1`, `v2`, ...) that are not knowable from metadata; the
+Fetcher auto-discovers the correct version by probing `v1` through `v5`.
+Already-cached files are skipped — see <<resumability>>.
+
+*Build* reads cached STS XML, extracts terminology using the Glossarist
+STS importer (`Glossarist::Sts::TermExtractor` + `Glossarist::Sts::TermMapper`),
+groups concepts by ID across languages, prefixes each ID with the standard
+key (see <<concept-id-scheme>>), and writes one grouped YAML file per
+concept to `dataset/`.
+
+=== Internal design
+
+`IsoTerms::Pipeline` is a thin composition root over the three stage
+classes above. Domain rules live in value objects:
+
+[cols="1,3", width=100%]
+|===
+| Class                     | Responsibility
+
+| `IsoTerms::Pipeline`      | Composition root. Owns the directory layout (`catalog/`, `cache/`, `dataset/`), constructs the three stage classes, and exposes `run` / `refresh` / `fetch` / `build` / `status`.
+| `IsoTerms::Selection`     | Value object. Encapsulates the deliverable-selection priority rule (references > committee > default).
+| `IsoTerms::StandardKey`   | Value object. Parses an ISO reference string (`"ISO 19101-1:2014"`) into the canonical key form (`"19101-1:2014"`).
+| `IsoTerms::ConceptId`     | Value object. Pairs a `StandardKey` with a term label (`"3.1"`) to form the full concept identifier (`"19101-1:2014:3.1"`).
+|===
 
 == Installation
 
@@ -118,9 +156,12 @@ pipeline = IsoTerms::Pipeline.new(
 )
 ----
 
+[#selection-modes]
 == Selection modes
 
-The catalog selects deliverables in priority order:
+The catalog selects deliverables in priority order. This rule is
+encapsulated in `IsoTerms::Selection`; the rest of the codebase accepts a
+`Selection` instance rather than re-encoding the rule.
 
 1. **References** (`references:` / positional args) — exact match against ISO reference strings (e.g., `"ISO 19115-1:2014"`). Case-insensitive. Committee is ignored.
 2. **Committee** (`committee:` / `--tc`) — filter by `ownerCommittee` (e.g., `"ISO/TC 211"`, `"ISO/TC 204"`). Use `nil` or `--tc all` for no filter.
@@ -174,9 +215,12 @@ data:
     - content: "modèle de référence pour l'information géographique"
 ----
 
+[#concept-id-scheme]
 == Concept ID scheme
 
-Concept IDs are prefixed with the standard number for global uniqueness:
+Concept IDs are prefixed with the standard number for global uniqueness.
+Implemented by `IsoTerms::StandardKey` (parses the ISO reference) and
+`IsoTerms::ConceptId` (combines the standard key with the term label):
 
 - `ISO 19101-1:2014` term `3.1` → `19101-1:2014:3.1`
 - `ISO 6709:2008` term `3.1.1` → `6709:2008:3.1.1`
