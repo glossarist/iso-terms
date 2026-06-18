@@ -1,81 +1,131 @@
 # frozen_string_literal: true
 
 require_relative "../spec_helper"
+require "obp/access"
 
 RSpec.describe IsoTerms::Pipeline do
   let(:tmpdir) { Dir.mktmpdir("iso_terms-pipeline-spec") }
-  let(:pipeline) { described_class.new(root_dir: tmpdir) }
 
   after { FileUtils.rm_rf(tmpdir) }
 
   describe "#initialize" do
     it "sets catalog, cache, and dataset directories under root" do
+      pipeline = described_class.new(root_dir: tmpdir)
       expect(pipeline.catalog_dir).to eq(File.join(tmpdir, "catalog"))
       expect(pipeline.cache_dir).to eq(File.join(tmpdir, "cache"))
       expect(pipeline.dataset_dir).to eq(File.join(tmpdir, "dataset"))
     end
 
     it "defaults to TC 211 and en, fr" do
+      pipeline = described_class.new(root_dir: tmpdir)
       expect(pipeline.committee).to eq("ISO/TC 211")
       expect(pipeline.languages).to eq(%w[en fr])
       expect(pipeline.references).to be_nil
     end
 
     it "accepts a custom committee" do
-      p = described_class.new(root_dir: tmpdir, committee: "ISO/TC 204")
-      expect(p.committee).to eq("ISO/TC 204")
+      pipeline = described_class.new(root_dir: tmpdir, committee: "ISO/TC 204")
+      expect(pipeline.committee).to eq("ISO/TC 204")
     end
 
     it "accepts custom languages" do
-      p = described_class.new(root_dir: tmpdir, languages: %w[en ru])
-      expect(p.languages).to eq(%w[en ru])
+      pipeline = described_class.new(root_dir: tmpdir, languages: %w[en ru])
+      expect(pipeline.languages).to eq(%w[en ru])
     end
 
     it "sets committee to nil when references are provided" do
-      p = described_class.new(root_dir: tmpdir,
-                              committee: "ISO/TC 204",
-                              references: ["ISO 19115-1:2014"])
-      expect(p.committee).to be_nil
-      expect(p.references).to eq(["ISO 19115-1:2014"])
+      pipeline = described_class.new(root_dir: tmpdir,
+                                     committee: "ISO/TC 204",
+                                     references: ["ISO 19115-1:2014"])
+      expect(pipeline.committee).to be_nil
+      expect(pipeline.references).to eq(["ISO 19115-1:2014"])
     end
   end
 
   describe "#refresh" do
-    it "delegates to Catalog" do
-      mock_catalog = instance_double(IsoTerms::Catalog)
-      allow(IsoTerms::Catalog).to receive(:new).and_return(mock_catalog)
-      allow(mock_catalog).to receive(:refresh).and_return(mock_catalog)
-      allow(mock_catalog).to receive(:deliverables).and_return([])
+    it "populates catalog deliverables from cached metadata" do
+      setup_catalog_fixture(tmpdir)
 
+      pipeline = described_class.new(root_dir: tmpdir)
       pipeline.refresh
-      expect(mock_catalog).to have_received(:refresh).with(force: false)
+
+      expect { pipeline.status }.to output(/Catalog:\s+\d+ deliverables/).to_stdout
     end
   end
 
   describe "#fetch" do
-    it "delegates to Fetcher with catalog deliverables" do
-      mock_catalog = instance_double(IsoTerms::Catalog)
-      mock_fetcher = instance_double(IsoTerms::Fetcher)
-      allow(IsoTerms::Catalog).to receive(:new).and_return(mock_catalog)
-      allow(IsoTerms::Fetcher).to receive(:new).and_return(mock_fetcher)
-      allow(mock_catalog).to receive(:refresh).and_return(mock_catalog)
-      allow(mock_catalog).to receive(:deliverables).and_return([])
-      allow(mock_fetcher).to receive(:fetch_all)
+    it "fetches and caches STS XML for catalog deliverables" do
+      setup_catalog_fixture(tmpdir)
+      stub_obp_access_response("<standard/>")
 
+      pipeline = described_class.new(root_dir: tmpdir)
       pipeline.refresh
       pipeline.fetch
-      expect(mock_fetcher).to have_received(:fetch_all).with([])
+
+      cached = Dir.glob(File.join(tmpdir, "cache", "**", "*.xml"))
+      expect(cached).not_to be_empty
     end
   end
 
   describe "#build" do
-    it "delegates to Builder" do
-      mock_builder = instance_double(IsoTerms::Builder)
-      allow(IsoTerms::Builder).to receive(:new).and_return(mock_builder)
-      allow(mock_builder).to receive(:build)
+    it "produces dataset YAML from cached STS XML" do
+      cache_dir = File.join(tmpdir, "cache", "ISO-19101-1-2014")
+      FileUtils.mkdir_p(cache_dir)
+      File.write(File.join(cache_dir, "en.xml"), minimal_sts_xml)
 
+      pipeline = described_class.new(root_dir: tmpdir)
       pipeline.build
-      expect(mock_builder).to have_received(:build)
+
+      yaml_files = Dir.glob(File.join(tmpdir, "dataset", "*.yaml"))
+      expect(yaml_files.size).to be_positive
+      expect(File.read(yaml_files.first)).to include("19101-1:2014:3.1")
+    end
+  end
+
+  def setup_catalog_fixture(root)
+    catalog_dir = File.join(root, "catalog")
+    FileUtils.mkdir_p(catalog_dir)
+    FileUtils.cp(sample_catalog_path,
+                 File.join(catalog_dir, IsoTerms::Catalog::METADATA_FILENAME))
+  end
+
+  def stub_obp_access_response(xml)
+    allow(Obp::Access).to receive(:fetch).and_return(StubResponse.new(xml))
+  end
+
+  def minimal_sts_xml
+    <<~XML
+      <?xml version="1.0" encoding="UTF-8"?>
+      <standard xmlns="https://www.niso-sts.org/standard" xmlns:tbx="urn:iso:std:iso:30042:ed-2">
+        <front>
+          <iso-meta>
+            <std-ref type="dated">ISO 19101-1:2014</std-ref>
+          </iso-meta>
+        </front>
+        <body>
+          <sec>
+            <term-sec id="sec_3.1">
+              <label>3.1</label>
+              <tbx:termEntry id="term_3.1">
+                <tbx:langSet xml:lang="en">
+                  <tbx:definition><p>reference model for geographic information</p></tbx:definition>
+                  <tbx:tig>
+                    <tbx:term>geographic information</tbx:term>
+                    <tbx:termType>fullForm</tbx:termType>
+                    <tbx:normativeAuthorization value="preferredTerm"/>
+                  </tbx:tig>
+                </tbx:langSet>
+              </tbx:termEntry>
+            </term-sec>
+          </sec>
+        </body>
+      </standard>
+    XML
+  end
+
+  StubResponse = Struct.new(:xml) do
+    def to_xml(pretty: false)
+      xml
     end
   end
 end
