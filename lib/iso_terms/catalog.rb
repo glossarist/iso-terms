@@ -9,29 +9,22 @@ module IsoTerms
   # The full ISO metadata JSONL is cached locally. Filtering by
   # committee or references happens at load time — no re-download
   # needed when switching TCs.
-  #
-  # Selection modes (in priority order):
-  # 1. +references:+ — exact match against reference strings
-  # 2. +committee:+   — filter by owner committee (e.g., "ISO/TC 211")
-  # 3. neither        — all published base deliverables
   class Catalog
-    DEFAULT_COMMITTEE = "ISO/TC 211"
     PUBLISHED_STAGES = [6060, 9020, 9060, 9092, 9093, 9599].freeze
     METADATA_FILENAME = "iso_deliverables_metadata.jsonl"
     SOURCE_URL = "https://isopublicstorageprod.blob.core.windows.net/" \
                  "opendata/_latest/iso_deliverables_metadata/json/iso_deliverables_metadata.jsonl"
 
-    attr_reader :catalog_dir, :committee, :references
+    attr_reader :catalog_dir, :selection
 
-    def initialize(catalog_dir, committee: DEFAULT_COMMITTEE, references: nil)
+    def initialize(catalog_dir, selection:)
       @catalog_dir = catalog_dir
-      @references = references
-      @committee = references.nil? ? committee : nil
+      @selection = selection
     end
 
     def refresh(force: false)
       download_metadata(force: force)
-      load_and_filter
+      reload_deliverables
       self
     end
 
@@ -60,7 +53,7 @@ module IsoTerms
       puts "Saved to #{metadata_path} (#{response.body.size} bytes)"
     end
 
-    def load_and_filter
+    def reload_deliverables
       return unless File.exist?(metadata_path)
 
       raw = File.read(metadata_path)
@@ -68,23 +61,8 @@ module IsoTerms
         .map { |data| Obp::Access::Deliverable.new(data) }
         .select { |d| published_base?(d) }
 
-      @deliverables = select_deliverables(all)
-      puts selection_summary(all.size)
-    end
-
-    def select_deliverables(all)
-      return select_by_references(all) if @references
-      return all.select { |d| d.owner_committee == @committee } if @committee
-      all
-    end
-
-    def select_by_references(all)
-      wanted = @references.map { |r| normalize_ref(r) }
-      all.select { |d| wanted.include?(normalize_ref(d.reference)) }
-    end
-
-    def normalize_ref(ref)
-      ref.to_s.upcase.gsub(/\s+/, " ").strip
+      @deliverables = selection.apply_to(all)
+      puts "Selected #{@deliverables.size} of #{all.size} deliverables #{selection.describe_mode}"
     end
 
     def published_base?(deliverable)
@@ -93,19 +71,8 @@ module IsoTerms
         deliverable.languages.any?
     end
 
-    def selection_summary(total_count)
-      mode = if @references
-               "matching #{@references.size} reference(s)"
-             elsif @committee
-               "from #{@committee}"
-             else
-               "from all committees"
-             end
-      "Selected #{deliverables.size} of #{total_count} deliverables #{mode}"
-    end
-
     def load_from_cache
-      load_and_filter if File.exist?(metadata_path)
+      reload_deliverables if File.exist?(metadata_path)
       @deliverables
     end
 

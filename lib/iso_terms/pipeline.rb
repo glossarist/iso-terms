@@ -12,17 +12,26 @@ module IsoTerms
   # - Builder: always rebuilds from cache (fast, no network)
   class Pipeline
     attr_reader :root_dir, :catalog_dir, :cache_dir, :dataset_dir
-    attr_reader :committee, :languages, :references
+    attr_reader :selection, :languages
 
-    def initialize(root_dir:, committee: Catalog::DEFAULT_COMMITTEE,
+    def initialize(root_dir:, committee: Selection::DEFAULT_COMMITTEE,
                    languages: Fetcher::DEFAULT_LANGUAGES, references: nil)
       @root_dir = File.expand_path(root_dir)
       @catalog_dir = File.join(@root_dir, "catalog")
       @cache_dir = File.join(@root_dir, "cache")
       @dataset_dir = File.join(@root_dir, "dataset")
-      @committee = references.nil? ? committee : nil
+      @selection = Selection.new(references: references, committee: committee)
       @languages = languages
-      @references = references
+    end
+
+    # Backward-compatible readers (README documents `pipeline.committee`
+    # and `pipeline.references` as part of the public API).
+    def committee
+      @selection.committee
+    end
+
+    def references
+      @selection.references
     end
 
     def run
@@ -48,9 +57,9 @@ module IsoTerms
       cached_count = fetcher.cached_dirs.size
 
       puts "Pipeline status:"
-      puts "  Committee:  #{@committee || 'all'}"
+      puts "  Committee:  #{@selection.committee || 'all'}"
       puts "  Languages:  #{@languages.join(', ')}"
-      puts "  References: #{@references.size}" if @references
+      puts "  References: #{@selection.references.size}" if @selection.references
       puts "  Catalog:    #{catalog_count} deliverables"
       puts "  Cache:      #{cached_count} deliverables"
       @languages.each do |lang|
@@ -63,7 +72,7 @@ module IsoTerms
     private
 
     def catalog
-      @catalog ||= Catalog.new(catalog_dir, committee: @committee, references: @references)
+      @catalog ||= Catalog.new(catalog_dir, selection: @selection)
     end
 
     def fetcher

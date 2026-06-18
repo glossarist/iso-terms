@@ -53,40 +53,44 @@ module IsoTerms
 
       xml_files[1..].each { |path| merge_language(index, path) }
 
-      std_key = parse_standard_key(source_ref)
+      std_key = StandardKey.parse(source_ref)
       index.each_value do |mc|
-        mc.data.id = "#{std_key}:#{mc.data.id}"
+        mc.data.id = ConceptId.new(standard_key: std_key, term_id: mc.data.id).to_s
         collection.store(mc)
       end
     end
 
     def extract_with_source(xml_path)
-      extractor = Glossarist::Sts::TermExtractor.new(xml_path)
-      terms = extractor.extract
+      terms = extract_terms(xml_path)
       return nil if terms.empty?
 
-      source_ref = terms.first.source_ref
-      mapper = Glossarist::Sts::TermMapper.new
-      concepts = terms.map { |term| mapper.map(term) }
-      [source_ref, concepts]
+      [terms.first.source_ref, map_to_concepts(terms)]
     end
 
     def build_concept_index(concepts)
       index = {}
-      concepts.each do |mc|
-        key = mc.data.id
-        existing = index[key]
-        if existing
-          merge_localizations(existing, mc)
-        else
-          index[key] = mc
-        end
-      end
+      merge_concepts_into(index, concepts)
       index
     end
 
     def merge_language(index, xml_path)
-      concepts = extract_concepts(xml_path)
+      merge_concepts_into(index, extract_concepts(xml_path))
+    end
+
+    def extract_concepts(xml_path)
+      map_to_concepts(extract_terms(xml_path))
+    end
+
+    def extract_terms(xml_path)
+      Glossarist::Sts::TermExtractor.new(xml_path).extract
+    end
+
+    def map_to_concepts(terms)
+      mapper = Glossarist::Sts::TermMapper.new
+      terms.map { |term| mapper.map(term) }
+    end
+
+    def merge_concepts_into(index, concepts)
       concepts.each do |mc|
         key = mc.data.id
         existing = index[key]
@@ -96,35 +100,12 @@ module IsoTerms
           index[key] = mc
         end
       end
-    end
-
-    def extract_concepts(xml_path)
-      extractor = Glossarist::Sts::TermExtractor.new(xml_path)
-      mapper = Glossarist::Sts::TermMapper.new
-      extractor.extract.map { |term| mapper.map(term) }
     end
 
     def merge_localizations(target, source)
       source.localizations.each do |l10n|
         target.add_localization(l10n) if target.localization(l10n.language_code).nil?
       end
-    end
-
-    # "ISO 19101-1:2014" → "19101-1:2014"
-    # "ISO/TS 19130-2:2014" → "TS-19130-2:2014"
-    # "ISO 6709:2022" → "6709:2022"
-    def parse_standard_key(source_ref)
-      match = source_ref.match(/\AISO(?:\/(\p{Upper}+))? (\d+(?:-\d+)?):(\d+)\z/)
-      unless match
-        puts "  WARNING: unrecognized source_ref format: #{source_ref.inspect}"
-        return source_ref
-      end
-
-      type_part = match[1]
-      number = match[2]
-      year = match[3]
-
-      type_part ? "#{type_part}-#{number}:#{year}" : "#{number}:#{year}"
     end
   end
 end
