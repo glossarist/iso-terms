@@ -15,7 +15,7 @@ RSpec.describe IsoTerms::Catalog do
   after { FileUtils.rm_rf(tmpdir) }
 
   describe "default committee (TC 211)" do
-    let(:catalog) { described_class.new(catalog_dir) }
+    let(:catalog) { described_class.new(catalog_dir, selection: IsoTerms::Selection.new) }
 
     it "loads and filters TC 211 published base documents" do
       catalog.refresh
@@ -50,7 +50,7 @@ RSpec.describe IsoTerms::Catalog do
   end
 
   describe "custom committee" do
-    let(:catalog) { described_class.new(catalog_dir, committee: "ISO/TC 176/SC 1") }
+    let(:catalog) { described_class.new(catalog_dir, selection: IsoTerms::Selection.new(committee: "ISO/TC 176/SC 1")) }
 
     it "filters by the specified committee" do
       catalog.refresh
@@ -60,7 +60,7 @@ RSpec.describe IsoTerms::Catalog do
   end
 
   describe "all committees (nil)" do
-    let(:catalog) { described_class.new(catalog_dir, committee: nil) }
+    let(:catalog) { described_class.new(catalog_dir, selection: IsoTerms::Selection.new(committee: nil)) }
 
     it "returns all published base deliverables regardless of committee" do
       catalog.refresh
@@ -72,7 +72,7 @@ RSpec.describe IsoTerms::Catalog do
   end
 
   describe "references mode" do
-    let(:catalog) { described_class.new(catalog_dir, references: ["ISO 19101-1:2014"]) }
+    let(:catalog) { described_class.new(catalog_dir, selection: IsoTerms::Selection.new(references: ["ISO 19101-1:2014"])) }
 
     it "selects deliverables matching the reference list" do
       catalog.refresh
@@ -81,11 +81,12 @@ RSpec.describe IsoTerms::Catalog do
     end
 
     it "ignores committee when references are provided" do
-      expect(catalog.committee).to be_nil
+      expect(catalog.selection.committee).to be_nil
     end
 
     it "normalizes references case-insensitively" do
-      catalog = described_class.new(catalog_dir, references: ["iso 19101-1:2014"])
+      catalog = described_class.new(catalog_dir,
+                                    selection: IsoTerms::Selection.new(references: ["iso 19101-1:2014"]))
       catalog.refresh
       refs = catalog.deliverables.map(&:reference)
       expect(refs).to include("ISO 19101-1:2014")
@@ -93,7 +94,7 @@ RSpec.describe IsoTerms::Catalog do
 
     it "selects multiple references across committees" do
       catalog = described_class.new(catalog_dir,
-                                   references: ["ISO 19101-1:2014", "ISO 9000:2015"])
+                                    selection: IsoTerms::Selection.new(references: ["ISO 19101-1:2014", "ISO 9000:2015"]))
       catalog.refresh
       refs = catalog.deliverables.map(&:reference)
       expect(refs).to contain_exactly("ISO 19101-1:2014", "ISO 9000:2015")
@@ -102,7 +103,7 @@ RSpec.describe IsoTerms::Catalog do
 
   describe "#deliverables" do
     it "returns empty array when no cached metadata exists" do
-      catalog = described_class.new(Dir.mktmpdir("empty"))
+      catalog = described_class.new(Dir.mktmpdir("empty"), selection: IsoTerms::Selection.new)
       expect(catalog.deliverables).to eq([])
     end
   end

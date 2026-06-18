@@ -7,7 +7,7 @@ module IsoTerms
     def self.common_options
       option :dir, aliases: "-d", type: :string, default: ".",
                    desc: "Working directory"
-      option :tc, type: :string, default: Catalog::DEFAULT_COMMITTEE,
+      option :tc, type: :string, default: Selection::DEFAULT_COMMITTEE,
                   desc: "Technical committee (e.g. 'ISO/TC 204'). Use 'all' for no filter."
       option :languages, type: :string, default: Fetcher::DEFAULT_LANGUAGES.join(","),
                          desc: "Comma-separated language codes (e.g. 'en,fr,ru')"
