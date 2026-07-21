@@ -91,14 +91,14 @@ RSpec.describe IsoTerms::Builder do
         expect(yaml_files.size).to be >= 1
 
         all_content = yaml_files.map { |f| File.read(f) }.join
-        expect(all_content).to include("19101-1:2014:3.1")
+        expect(all_content).to include("ISO-19101-1:2014:3.1")
       end
 
       it "uses identifier-based filenames with colons replaced" do
         builder.build
         yaml_files = Dir.glob(File.join(dataset_dir, "*.yaml"))
         filenames = yaml_files.map { |f| File.basename(f) }
-        expect(filenames).to include("19101-1_2014_3.1.yaml")
+        expect(filenames).to include("ISO-19101-1_2014_3.1.yaml")
       end
 
       it "produces YAML with both English and French localizations" do
@@ -158,7 +158,7 @@ RSpec.describe IsoTerms::Builder do
         builder.build
         yaml_files = Dir.glob(File.join(dataset_dir, "*.yaml"))
         filenames = yaml_files.map { |f| File.basename(f) }
-        expect(filenames).to include("80000-12_2019_12-1.1.yaml")
+        expect(filenames).to include("ISO-80000-12_2019_12-1.1.yaml")
       end
 
       it "marks table terms as valid" do
