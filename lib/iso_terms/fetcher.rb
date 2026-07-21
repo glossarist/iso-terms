@@ -3,13 +3,15 @@
 require "obp/access"
 
 module IsoTerms
-  # Fetches STS XML from the ISO OBP for each deliverable/language
-  # and caches the results on disk. Skips deliverables whose XML
-  # files already exist in the cache directory.
+  # Fetches STS XML and raw OBP HTML from the ISO OBP for each
+  # deliverable/language and caches the results on disk. Skips
+  # deliverables whose XML files already exist in the cache directory.
   #
   # Cache structure:
   #   cache/ISO-19101-1-2014/en.xml
+  #   cache/ISO-19101-1-2014/en.html
   #   cache/ISO-19101-1-2014/fr.xml
+  #   cache/ISO-19101-1-2014/fr.html
   #
   # The OBP assigns a version segment (v1, v2, ...) per deliverable that
   # is not knowable from ISO Open Data metadata. obp-access hardcodes v1;
@@ -58,10 +60,12 @@ module IsoTerms
 
         puts "[#{index}/#{total}] #{deliverable.reference} (#{lang}) — fetching..."
         base_urn = deliverable.to_urn(language: lang).to_s
-        xml = fetch_with_version_retry(base_urn)
-        if xml
+        result = fetch_with_version_retry(base_urn)
+        if result
+          xml, html = result
           FileUtils.mkdir_p(dir)
           File.write(path, xml)
+          File.write(File.join(dir, "#{lang}.html"), html) if html
           puts "[#{index}/#{total}] #{deliverable.reference} (#{lang}) — OK"
         else
           puts "[#{index}/#{total}] #{deliverable.reference} (#{lang}) — not available on OBP"
@@ -76,7 +80,9 @@ module IsoTerms
         urn = base_urn.sub(/:v\d+:/, ":v#{v}:")
         begin
           access = Obp::Access.fetch(urn)
-          return access.to_xml(pretty: true)
+          xml = access.to_xml(pretty: true)
+          html = access.html
+          return [xml, html]
         rescue RuntimeError
           # "OBP content not found" — try next version
         end

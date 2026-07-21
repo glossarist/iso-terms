@@ -42,15 +42,18 @@ RSpec.describe IsoTerms::Fetcher do
       fetcher.fetch_all([deliverable])
     end
 
-    it "fetches and caches STS XML via obp-access" do
+    it "fetches and caches STS XML and HTML via obp-access" do
       mock_access = instance_double("Obp::Access")
       allow(Obp::Access).to receive(:fetch).and_return(mock_access)
       allow(mock_access).to receive(:to_xml).with(pretty: true).and_return("<standard><stub/></standard>")
+      allow(mock_access).to receive(:html).and_return("<div class=\"sts-standard\">stub</div>")
 
       fetcher.fetch_all([deliverable])
 
       expect(File.exist?(File.join(cache_dir, "ISO-99999-2025", "en.xml"))).to be true
+      expect(File.exist?(File.join(cache_dir, "ISO-99999-2025", "en.html"))).to be true
       expect(File.exist?(File.join(cache_dir, "ISO-99999-2025", "fr.xml"))).to be true
+      expect(File.exist?(File.join(cache_dir, "ISO-99999-2025", "fr.html"))).to be true
     end
 
     it "only fetches target languages (en, fr) by default" do
@@ -60,6 +63,7 @@ RSpec.describe IsoTerms::Fetcher do
       mock_access = instance_double("Obp::Access")
       allow(Obp::Access).to receive(:fetch).and_return(mock_access)
       allow(mock_access).to receive(:to_xml).with(pretty: true).and_return("<standard/>")
+      allow(mock_access).to receive(:html).and_return("<div class=\"sts-standard\"/>")
 
       fetcher.fetch_all([deliverable_ru])
 
@@ -85,6 +89,7 @@ RSpec.describe IsoTerms::Fetcher do
       mock_access = instance_double("Obp::Access")
       allow(Obp::Access).to receive(:fetch).and_return(mock_access)
       allow(mock_access).to receive(:to_xml).with(pretty: true).and_return("<standard/>")
+      allow(mock_access).to receive(:html).and_return("<div class=\"sts-standard\"/>")
 
       fetcher.fetch_all([deliverable_multi])
 

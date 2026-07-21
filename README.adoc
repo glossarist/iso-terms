@@ -18,6 +18,7 @@ ISO Open Data ──► catalog/  (metadata JSONL, ~50k deliverables)
                        ▼  filter by committee / references
                        │
                   cache/ISO-19101-1-2014/en.xml   ◄── persistent checkpoint
+                  cache/ISO-19101-1-2014/en.html  ◄── raw OBP preview HTML
                   cache/ISO-19101-1-2014/fr.xml   ◄── skip if exists
                   ...
                        │
@@ -42,18 +43,21 @@ file (~50k entries) cached at `catalog/iso_deliverables_metadata.jsonl`.
 Selection by committee or reference list happens in memory after download;
 switching committees does not require re-downloading. See <<selection-modes>>.
 
-*Fetch* downloads STS XML from the ISO Online Browsing Platform for each
-selected deliverable and language. Files land at
-`cache/<reference>/<lang>.xml`. The OBP assigns per-deliverable version
-segments (`v1`, `v2`, ...) that are not knowable from metadata; the
-Fetcher auto-discovers the correct version by probing `v1` through `v5`.
-Already-cached files are skipped — see <<resumability>>.
+*Fetch* downloads STS XML and the raw OBP preview HTML from the ISO Online
+Browsing Platform for each selected deliverable and language. Files land at
+`cache/<reference>/<lang>.xml` and `cache/<reference>/<lang>.html`. The OBP
+assigns per-deliverable version segments (`v1`, `v2`, ...) that are not
+knowable from metadata; the Fetcher auto-discovers the correct version by
+probing `v1` through `v5`. Already-cached files are skipped — see
+<<resumability>>.
 
 *Build* reads cached STS XML, extracts terminology using the Glossarist
 STS importer (`Glossarist::Sts::TermExtractor` + `Glossarist::Sts::TermMapper`),
-groups concepts by ID across languages, prefixes each ID with the standard
-key (see <<concept-id-scheme>>), and writes one grouped YAML file per
-concept to `dataset/`.
+and also extracts table-carried terms from cached HTML via
+`Obp::Access::TableTermExtractor` (the ISO 80000 quantity tables). Concepts
+are grouped by ID across languages, each ID is prefixed with the standard
+key (see <<concept-id-scheme>>), and one grouped YAML file per concept is
+written to `dataset/`.
 
 === Internal design
 
@@ -68,6 +72,7 @@ classes above. Domain rules live in value objects:
 | `IsoTerms::Selection`     | Value object. Encapsulates the deliverable-selection priority rule (references > committee > default).
 | `IsoTerms::StandardKey`   | Value object. Parses an ISO reference string (`"ISO 19101-1:2014"`) into the canonical key form (`"19101-1:2014"`).
 | `IsoTerms::ConceptId`     | Value object. Pairs a `StandardKey` with a term label (`"3.1"`) to form the full concept identifier (`"19101-1:2014:3.1"`).
+| `IsoTerms::TableTermMapper` | Maps `Obp::Access::TableTermExtractor` entries (ISO 80000 quantity tables) to `Glossarist::ManagedConcept` localizations.
 |===
 
 == Installation
