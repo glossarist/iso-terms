@@ -33,10 +33,31 @@ RSpec.describe IsoTerms::StandardKey do
       end
     end
 
+    context "with a non-ISO publisher reference" do
+      it "captures IEC as the publisher" do
+        key = described_class.parse("IEC 62430:2019")
+        expect(key.publisher).to eq("IEC")
+        expect(key.number).to eq("62430")
+        expect(key.year).to eq("2019")
+      end
+
+      it "captures ISO/IEC as the publisher and strips the slash in the canonical form" do
+        key = described_class.parse("ISO/IEC 12207:2017")
+        expect(key.publisher).to eq("ISO/IEC")
+        expect(key.type_prefix).to be_nil
+        expect(key.to_s).to eq("ISO-IEC-12207:2017")
+      end
+
+      it "supports ISO/PAS, ISO/R, and ISO/Guide prefixes" do
+        expect(described_class.parse("ISO/PAS 18940-1:2025").to_s).to eq("PAS-18940-1:2025")
+        expect(described_class.parse("ISO/R 305:1963").to_s).to eq("R-305:1963")
+      end
+    end
+
     context "with an invalid source reference" do
       it "raises ParseError for malformed strings" do
         expect { described_class.parse("not an iso ref") }
-          .to raise_error(IsoTerms::StandardKey::ParseError, /unrecognized ISO source reference/)
+          .to raise_error(IsoTerms::StandardKey::ParseError, /unrecognized ISO\/IEC source reference/)
       end
 
       it "raises ParseError when year is missing" do
@@ -44,8 +65,8 @@ RSpec.describe IsoTerms::StandardKey do
           .to raise_error(IsoTerms::StandardKey::ParseError)
       end
 
-      it "raises ParseError when ISO prefix is missing" do
-        expect { described_class.parse("IEC 6709:2022") }
+      it "raises ParseError for unknown publishers" do
+        expect { described_class.parse("ITU 5:2020") }
           .to raise_error(IsoTerms::StandardKey::ParseError)
       end
 

@@ -5,6 +5,9 @@ require "fileutils"
 require "net/http"
 require "uri"
 
+require "glossarist"
+require "glossarist/sts"
+
 module IsoTerms
   autoload :Builder,         "#{__dir__}/iso_terms/builder"
   autoload :CLI,             "#{__dir__}/iso_terms/cli"

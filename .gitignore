@@ -17,3 +17,10 @@ Gemfile.lock
 /.omo/
 /.ruby-lsp/
 .DS_Store
+
+# Dataset snapshots (distributed via release attachments, not git)
+*.zip
+
+# Session logs and bulk-build logs (not source)
+/build-all.log
+/kimi-export-session_*.md

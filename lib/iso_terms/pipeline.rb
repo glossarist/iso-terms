@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "glossarist/sts"
+
 module IsoTerms
   # Orchestrates the three-stage pipeline:
   #
