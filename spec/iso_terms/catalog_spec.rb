@@ -14,22 +14,20 @@ RSpec.describe IsoTerms::Catalog do
 
   after { FileUtils.rm_rf(tmpdir) }
 
-  describe "default committee (TC 211)" do
+  describe "default committee (all committees)" do
     let(:catalog) { described_class.new(catalog_dir, selection: IsoTerms::Selection.new) }
 
-    it "loads and filters TC 211 published base documents" do
+    it "loads every published base document regardless of committee" do
       catalog.refresh
       refs = catalog.deliverables.map(&:reference)
 
       expect(refs).to include("ISO 19101-1:2014")
       expect(refs).to include("ISO 6709:2008")
       expect(refs).to include("ISO 19105:2000")
+      expect(refs).to include("ISO 9000:2015")
 
       # Excluded: amendment (supplementType = "Amd")
       expect(refs).not_to include("ISO 19131:2007/Amd 1:2011")
-
-      # Excluded: wrong committee
-      expect(refs).not_to include("ISO 9000:2015")
 
       # Excluded: null languages
       expect(refs).not_to include("ISO 19109:2015")
@@ -44,7 +42,6 @@ RSpec.describe IsoTerms::Catalog do
       expect(catalog.deliverables).not_to be_empty
       catalog.deliverables.each do |d|
         expect(d).to be_a(Obp::Access::Deliverable)
-        expect(d.owner_committee).to eq("ISO/TC 211")
       end
     end
   end

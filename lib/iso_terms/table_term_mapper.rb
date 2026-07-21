@@ -79,7 +79,7 @@ module IsoTerms
       sources = []
       return sources unless source_ref
 
-      origin = { "ref" => { "source" => source_ref } }
+      origin = { "ref" => SourceRef.new(source_ref).to_h }
       section = entry.dig("source", "section")
       origin["clause"] = section if section
 

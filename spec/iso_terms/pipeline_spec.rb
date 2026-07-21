@@ -16,9 +16,9 @@ RSpec.describe IsoTerms::Pipeline do
       expect(pipeline.dataset_dir).to eq(File.join(tmpdir, "dataset"))
     end
 
-    it "defaults to TC 211 and en, fr" do
+    it "defaults to all committees and en, fr" do
       pipeline = described_class.new(root_dir: tmpdir)
-      expect(pipeline.committee).to eq("ISO/TC 211")
+      expect(pipeline.committee).to be_nil
       expect(pipeline.languages).to eq(%w[en fr])
       expect(pipeline.references).to be_nil
     end
@@ -79,6 +79,21 @@ RSpec.describe IsoTerms::Pipeline do
       yaml_files = Dir.glob(File.join(tmpdir, "dataset", "*.yaml"))
       expect(yaml_files.size).to be_positive
       expect(File.read(yaml_files.first)).to include("19101-1:2014:3.1")
+    end
+
+    it "writes register.yaml at the dataset root" do
+      cache_dir = File.join(tmpdir, "cache", "ISO-19101-1-2014")
+      FileUtils.mkdir_p(cache_dir)
+      File.write(File.join(cache_dir, "en.xml"), minimal_sts_xml)
+
+      pipeline = described_class.new(root_dir: tmpdir)
+      pipeline.build
+
+      register = File.join(tmpdir, "dataset", "register.yaml")
+      expect(File).to exist(register)
+      contents = File.read(register)
+      expect(contents).to include("urn:iso:std:iso:terms")
+      expect(contents).to include("version:")
     end
   end
 

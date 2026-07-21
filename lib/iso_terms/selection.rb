@@ -12,13 +12,17 @@ module IsoTerms
   #   2. :by_committee  — filter by owner committee
   #   3. :all           — no filter
   class Selection
+    # Legacy committee default. Callers should pass +committee: nil+
+    # explicitly to opt into the all-committees mode; this constant is
+    # kept only so downstream code that references it does not break.
     DEFAULT_COMMITTEE = "ISO/TC 211"
 
     attr_reader :references, :committee
 
     # @param references [Array<String>, nil] if non-nil, committee is ignored
-    # @param committee [String, nil] e.g. "ISO/TC 211"; pass +nil+ for all committees
-    def initialize(references: nil, committee: DEFAULT_COMMITTEE)
+    # @param committee [String, nil] e.g. "ISO/TC 211"; pass +nil+ (default)
+    #   to select across all committees
+    def initialize(references: nil, committee: nil)
       @references = references&.map { |r| normalize_ref(r) }
       # References take precedence: committee is irrelevant when references given.
       @committee = @references.nil? ? committee : nil

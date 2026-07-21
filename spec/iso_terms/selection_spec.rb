@@ -17,25 +17,25 @@ RSpec.describe IsoTerms::Selection do
   describe "default mode (no args)" do
     subject(:selection) { described_class.new }
 
-    it "defaults to DEFAULT_COMMITTEE" do
-      expect(selection.committee).to eq("ISO/TC 211")
+    it "defaults to all committees (committee == nil)" do
+      expect(selection.committee).to be_nil
     end
 
-    it "reports :by_committee mode" do
-      expect(selection.mode).to eq(:by_committee)
+    it "reports :all mode" do
+      expect(selection.mode).to eq(:all)
     end
 
-    it "filters deliverables by committee" do
+    it "does not filter deliverables by committee" do
       deliverables = [
         make_deliverable(id: 1, reference: "ISO 19101-1:2014", committee: "ISO/TC 211"),
         make_deliverable(id: 2, reference: "ISO 9000:2015", committee: "ISO/TC 176")
       ]
       selected = selection.apply_to(deliverables)
-      expect(selected.map(&:reference)).to eq(["ISO 19101-1:2014"])
+      expect(selected.size).to eq(2)
     end
 
     it "describes the mode" do
-      expect(selection.describe_mode).to eq("from ISO/TC 211")
+      expect(selection.describe_mode).to eq("from all committees")
     end
   end
 

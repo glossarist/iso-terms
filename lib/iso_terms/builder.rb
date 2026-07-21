@@ -7,11 +7,20 @@ require "obp/access"
 
 module IsoTerms
   class Builder
-    attr_reader :cache_dir, :dataset_dir
+    attr_reader :cache_dir, :dataset_dir, :identity, :html_root
 
-    def initialize(cache_dir, dataset_dir)
+    # @param cache_dir [String] directory containing deliverable subdirs
+    #   with .xml files (also used for .html when html_root is nil)
+    # @param dataset_dir [String] destination directory for grouped YAML
+    # @param identity [DatasetIdentity, nil] dataset-level metadata
+    #   written to register.yaml; nil skips the register
+    # @param html_root [String, nil] external html/ root; when set,
+    #   deliverable .html files are read from there instead of cache_dir
+    def initialize(cache_dir, dataset_dir, identity: nil, html_root: nil)
       @cache_dir = cache_dir
       @dataset_dir = dataset_dir
+      @identity = identity
+      @html_root = html_root
     end
 
     def build
@@ -27,14 +36,24 @@ module IsoTerms
 
       puts "Building dataset from #{dirs.size} deliverables..."
       dirs.each { |dir| merge_deliverable(collection, dir) }
+      SourceRewriter.new.rewrite(collection)
 
       FileUtils.rm_rf(dataset_dir)
       FileUtils.mkdir_p(dataset_dir)
       collection.save_grouped_concepts_to_files(dataset_dir)
+      write_register
       puts "Dataset saved to #{dataset_dir} (#{collection.count} concepts)"
     end
 
     private
+
+    def write_register
+      return unless identity
+
+      require "yaml"
+      path = File.join(dataset_dir, "register.yaml")
+      File.write(path, YAML.dump(identity.to_h))
+    end
 
     def cached_deliverable_dirs
       Dir.glob(File.join(cache_dir, "*")).select { |p| File.directory?(p) }
@@ -42,7 +61,11 @@ module IsoTerms
 
     def merge_deliverable(collection, dir)
       xml_files = Dir.glob(File.join(dir, "*.xml")).sort
-      html_files = Dir.glob(File.join(dir, "*.html")).sort
+      return if xml_files.empty?
+
+      deliverable_name = File.basename(dir)
+      html_dir = html_root ? File.join(html_root, deliverable_name) : dir
+      html_files = Dir.glob(File.join(html_dir, "*.html")).sort
 
       source_ref = extract_source_ref(xml_files.first)
       return if source_ref.nil?
