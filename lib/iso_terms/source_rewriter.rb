@@ -23,6 +23,12 @@ module IsoTerms
       collection
     end
 
+    # Rewrite a single concept in place. Used by streaming build paths
+    # that don't have a collection to pass.
+    def rewrite_concept_in_place(concept)
+      rewrite_concept(concept)
+    end
+
     private
 
     def rewrite_concept(concept)

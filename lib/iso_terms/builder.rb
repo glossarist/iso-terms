@@ -24,9 +24,6 @@ module IsoTerms
     end
 
     def build
-      collection = Glossarist::ManagedConceptCollection.new(
-        file_key: ->(concept) { concept.data.id.tr(":", "_") }
-      )
       dirs = cached_deliverable_dirs
 
       if dirs.empty?
@@ -34,25 +31,55 @@ module IsoTerms
         return
       end
 
-      puts "Building dataset from #{dirs.size} deliverables..."
-      dirs.each { |dir| merge_deliverable(collection, dir) }
-      SourceRewriter.new.rewrite(collection)
-
       FileUtils.rm_rf(dataset_dir)
-      FileUtils.mkdir_p(dataset_dir)
-      collection.save_grouped_concepts_to_files(dataset_dir)
-      write_register
-      puts "Dataset saved to #{dataset_dir} (#{collection.count} concepts)"
+      writer = DatasetWriter.new(dataset_dir)
+      puts "Building dataset from #{dirs.size} deliverables..."
+      dirs.each_with_index do |dir, i|
+        process_deliverable(writer, dir, i + 1, dirs.size)
+      end
+      writer.write_register(identity)
+      puts "Dataset saved to #{dataset_dir}"
     end
 
     private
 
-    def write_register
-      return unless identity
+    def process_deliverable(writer, dir, index, total)
+      concepts = extract_deliverable_concepts(dir)
+      return if concepts.empty?
 
-      require "yaml"
-      path = File.join(dataset_dir, "register.yaml")
-      File.write(path, YAML.dump(identity.to_h))
+      std_key = nil
+      concepts.each do |mc|
+        std_key ||= StandardKey.parse(extract_source_ref(Dir.glob(File.join(dir, "*.xml")).sort.first))
+        mc.data.id = ConceptId.new(standard_key: std_key, term_id: mc.data.id).to_s
+        SourceRewriter.new.rewrite_concept_in_place(mc)
+        writer.write(mc)
+      end
+      print_progress(index, total, dir, concepts.size)
+    end
+
+    def extract_deliverable_concepts(dir)
+      xml_files = Dir.glob(File.join(dir, "*.xml")).sort
+      return [] if xml_files.empty?
+
+      deliverable_name = File.basename(dir)
+      html_dir = html_root ? File.join(html_root, deliverable_name) : dir
+      html_files = Dir.glob(File.join(html_dir, "*.html")).sort
+
+      source_ref = extract_source_ref(xml_files.first)
+      return [] if source_ref.nil?
+
+      index = {}
+      xml_files.each { |path| merge_concepts_into(index, extract_concepts(path)) }
+      html_files.each do |path|
+        merge_concepts_into(index, extract_table_concepts(path, source_ref))
+      end
+      index.values
+    end
+
+    def print_progress(index, total, dir, concept_count)
+      return unless (index % 100).zero?
+
+      puts "[#{index}/#{total}] #{File.basename(dir)} — #{concept_count} concepts"
     end
 
     def cached_deliverable_dirs

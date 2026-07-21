@@ -14,6 +14,7 @@ module IsoTerms
   autoload :Catalog,         "#{__dir__}/iso_terms/catalog"
   autoload :ConceptId,       "#{__dir__}/iso_terms/concept_id"
   autoload :DatasetIdentity, "#{__dir__}/iso_terms/dataset_identity"
+  autoload :DatasetWriter,   "#{__dir__}/iso_terms/dataset_writer"
   autoload :Fetcher,         "#{__dir__}/iso_terms/fetcher"
   autoload :Layout,          "#{__dir__}/iso_terms/layout"
   autoload :Pipeline,        "#{__dir__}/iso_terms/pipeline"
