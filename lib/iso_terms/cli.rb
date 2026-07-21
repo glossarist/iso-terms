@@ -7,8 +7,8 @@ module IsoTerms
     def self.common_options
       option :dir, aliases: "-d", type: :string, default: ".",
                    desc: "Working directory"
-      option :tc, type: :string, default: Selection::DEFAULT_COMMITTEE,
-                  desc: "Technical committee (e.g. 'ISO/TC 204'). Use 'all' for no filter."
+      option :tc, type: :string, default: nil,
+                  desc: "Technical committee (e.g. 'ISO/TC 204'). Default: all committees."
       option :languages, type: :string, default: Fetcher::DEFAULT_LANGUAGES.join(","),
                          desc: "Comma-separated language codes (e.g. 'en,fr,ru')"
     end
@@ -56,6 +56,39 @@ module IsoTerms
     def build
       pipeline = make_pipeline(options, [])
       pipeline.build
+    rescue StandardError => e
+      say "Error: #{e.message}", :red
+      exit 1
+    end
+
+    desc "build-from-external", "Build a Glossarist dataset from an external scrape-output directory"
+    option :html, type: :string, required: true,
+                  desc: "Path to the external html/ root (e.g. ../mn/iso-obp-data/html)"
+    option :xml, type: :string, required: true,
+                 desc: "Path to the external xml/ root (e.g. ../mn/iso-obp-data/xml)"
+    option :out, type: :string, default: "dataset",
+                 desc: "Destination directory for the dataset"
+    option :urn, type: :string, default: IsoTerms::DatasetIdentity::DEFAULT_URN,
+                 desc: "Dataset URN written to register.yaml"
+    option :name, type: :string, default: IsoTerms::DatasetIdentity::DEFAULT_NAME,
+                  desc: "Human-readable dataset name"
+    option :languages, type: :string, default: Fetcher::DEFAULT_LANGUAGES.join(","),
+                       desc: "Comma-separated ISO 639-1 language codes (e.g. 'en,fr,ru')"
+    def build_from_external
+      languages = parse_languages(options[:languages])
+      identity = IsoTerms::DatasetIdentity.new(
+        urn: options[:urn],
+        name: options[:name],
+        version: IsoTerms::VERSION,
+        languages: languages.map { |l| Glossarist::Sts.convert_language_code(l) },
+      )
+      IsoTerms::Pipeline.build_from_external(
+        html_dir: options[:html],
+        xml_dir: options[:xml],
+        out_dir: options[:out],
+        identity: identity,
+        languages: languages,
+      )
     rescue StandardError => e
       say "Error: #{e.message}", :red
       exit 1
