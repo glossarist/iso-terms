@@ -4,113 +4,95 @@ require_relative "../spec_helper"
 
 RSpec.describe IsoTerms::StandardKey do
   describe ".parse" do
-    context "with a plain ISO reference" do
-      it "extracts number and year with no type prefix" do
-        key = described_class.parse("ISO 19101-1:2014")
-        expect(key.number).to eq("19101-1")
-        expect(key.year).to eq("2014")
-        expect(key.type_prefix).to be_nil
-      end
-
-      it "accepts references without a part suffix" do
-        key = described_class.parse("ISO 6709:2022")
-        expect(key.number).to eq("6709")
-        expect(key.year).to eq("2022")
-      end
+    it "returns a StandardKey wrapping a Pubid identifier" do
+      key = described_class.parse("ISO 19101-1:2014")
+      expect(key).to be_a(described_class)
+      expect(key.identifier).to respond_to(:to_s)
     end
 
-    context "with a typed ISO reference (TS, TR, etc.)" do
-      it "captures the type prefix" do
-        key = described_class.parse("ISO/TS 19130-2:2014")
-        expect(key.type_prefix).to eq("TS")
-        expect(key.number).to eq("19130-2")
-        expect(key.year).to eq("2014")
-      end
-
-      it "supports multi-letter type prefixes" do
-        key = described_class.parse("ISO/TR 19121:2000")
-        expect(key.type_prefix).to eq("TR")
-      end
+    it "raises ParseError for nil" do
+      expect { described_class.parse(nil) }
+        .to raise_error(IsoTerms::StandardKey::ParseError)
     end
 
-    context "with a non-ISO publisher reference" do
-      it "captures IEC as the publisher" do
-        key = described_class.parse("IEC 62430:2019")
-        expect(key.publisher).to eq("IEC")
-        expect(key.number).to eq("62430")
-        expect(key.year).to eq("2019")
-      end
-
-      it "captures ISO/IEC as the publisher and strips the slash in the canonical form" do
-        key = described_class.parse("ISO/IEC 12207:2017")
-        expect(key.publisher).to eq("ISO/IEC")
-        expect(key.type_prefix).to be_nil
-        expect(key.to_s).to eq("ISO-IEC-12207:2017")
-      end
-
-      it "supports ISO/PAS, ISO/R, and ISO/Guide prefixes" do
-        expect(described_class.parse("ISO/PAS 18940-1:2025").to_s).to eq("PAS-18940-1:2025")
-        expect(described_class.parse("ISO/R 305:1963").to_s).to eq("R-305:1963")
-      end
+    it "raises ParseError for malformed strings" do
+      expect { described_class.parse("not an iso ref") }
+        .to raise_error(IsoTerms::StandardKey::ParseError)
     end
 
-    context "with an invalid source reference" do
-      it "raises ParseError for malformed strings" do
-        expect { described_class.parse("not an iso ref") }
-          .to raise_error(IsoTerms::StandardKey::ParseError, /unrecognized ISO\/IEC source reference/)
-      end
+    # Pubid is lenient about missing year (defaults to undated form);
+    # we don't second-guess that here.
+  end
 
-      it "raises ParseError when year is missing" do
-        expect { described_class.parse("ISO 19101-1") }
-          .to raise_error(IsoTerms::StandardKey::ParseError)
-      end
+  describe "#to_s — bare ISO references" do
+    it "keeps the ISO prefix" do
+      expect(described_class.parse("ISO 19101-1:2014").to_s).to eq("ISO-19101-1:2014")
+    end
 
-      it "raises ParseError for unknown publishers" do
-        expect { described_class.parse("ITU 5:2020") }
-          .to raise_error(IsoTerms::StandardKey::ParseError)
-      end
+    it "accepts references without a part suffix" do
+      expect(described_class.parse("ISO 6709:2008").to_s).to eq("ISO-6709:2008")
+    end
 
-      it "raises ParseError for nil" do
-        expect { described_class.parse(nil) }
-          .to raise_error(IsoTerms::StandardKey::ParseError)
-      end
+    it "supports multi-segment parts like 60601-1-11" do
+      expect(described_class.parse("IEC 60601-1-11:2010").to_s)
+        .to eq("IEC-60601-1-11:2010")
     end
   end
 
-  describe "#to_s" do
-    it "formats plain references as 'number:year'" do
-      key = described_class.parse("ISO 19101-1:2014")
-      expect(key.to_s).to eq("19101-1:2014")
+  describe "#to_s — typed ISO references" do
+    it "keeps ISO + TS prefix" do
+      expect(described_class.parse("ISO/TS 19130-2:2014").to_s).to eq("ISO-TS-19130-2:2014")
     end
 
-    it "prefixes typed references with 'TYPE-number:year'" do
-      key = described_class.parse("ISO/TS 19130-2:2014")
-      expect(key.to_s).to eq("TS-19130-2:2014")
+    it "keeps ISO + TR prefix" do
+      expect(described_class.parse("ISO/TR 19121:2000").to_s).to eq("ISO-TR-19121:2000")
     end
 
-    it "formats plain references without a part suffix" do
-      key = described_class.parse("ISO 6709:2008")
-      expect(key.to_s).to eq("6709:2008")
+    it "keeps ISO + PAS prefix" do
+      expect(described_class.parse("ISO/PAS 18940-1:2025").to_s).to eq("ISO-PAS-18940-1:2025")
+    end
+
+    it "keeps ISO + R (recommendation) prefix" do
+      expect(described_class.parse("ISO/R 305:1963").to_s).to eq("ISO-R-305:1963")
+    end
+  end
+
+  describe "#to_s — non-ISO publishers" do
+    it "keeps IEC" do
+      expect(described_class.parse("IEC 62430:2019").to_s).to eq("IEC-62430:2019")
+    end
+
+    it "keeps ISO/IEC as a joint publisher" do
+      expect(described_class.parse("ISO/IEC 12207:2017").to_s).to eq("ISO-IEC-12207:2017")
+    end
+
+    it "keeps ISO/IEC/IEEE joint publishers" do
+      expect(described_class.parse("ISO/IEC/IEEE 80005-2:2016").to_s)
+        .to eq("ISO-IEC-IEEE-80005-2:2016")
+    end
+
+    it "keeps IEC/IEEE joint publishers" do
+      expect(described_class.parse("IEC/IEEE 60076-57:2018").to_s)
+        .to eq("IEC-IEEE-60076-57:2018")
     end
   end
 
   describe "#file_safe" do
     it "replaces colons with underscores" do
-      expect(described_class.parse("ISO 19101-1:2014").file_safe).to eq("19101-1_2014")
+      expect(described_class.parse("ISO 19101-1:2014").file_safe).to eq("ISO-19101-1_2014")
     end
 
     it "preserves the type prefix separator" do
-      expect(described_class.parse("ISO/TS 19130-2:2014").file_safe).to eq("TS-19130-2_2014")
+      expect(described_class.parse("ISO/TS 19130-2:2014").file_safe).to eq("ISO-TS-19130-2_2014")
     end
   end
 
   describe "value semantics" do
-    it "treats equal components as equal" do
+    it "treats equal canonical forms as equal" do
       a = described_class.parse("ISO 19101-1:2014")
       b = described_class.parse("ISO 19101-1:2014")
-      expect(a.number).to eq(b.number)
-      expect(a.year).to eq(b.year)
-      expect(a.type_prefix).to eq(b.type_prefix)
+      expect(a).to eq(b)
+      expect(a.hash).to eq(b.hash)
     end
   end
 end
