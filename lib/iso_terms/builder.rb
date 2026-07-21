@@ -2,6 +2,8 @@
 
 require "glossarist"
 require "glossarist/sts"
+require "nokogiri"
+require "obp/access"
 
 module IsoTerms
   class Builder
@@ -40,18 +42,18 @@ module IsoTerms
 
     def merge_deliverable(collection, dir)
       xml_files = Dir.glob(File.join(dir, "*.xml")).sort
-      return if xml_files.empty?
+      html_files = Dir.glob(File.join(dir, "*.html")).sort
 
-      primary_result = extract_with_source(xml_files.first)
-      if primary_result.nil?
-        puts "  #{File.basename(dir)}: no terms found, skipping"
-        return
+      source_ref = extract_source_ref(xml_files.first)
+      return if source_ref.nil?
+
+      index = {}
+      xml_files.each { |path| merge_concepts_into(index, extract_concepts(path)) }
+      html_files.each do |path|
+        merge_concepts_into(index, extract_table_concepts(path, source_ref))
       end
 
-      source_ref, concepts = primary_result
-      index = build_concept_index(concepts)
-
-      xml_files[1..].each { |path| merge_language(index, path) }
+      return if index.empty?
 
       std_key = StandardKey.parse(source_ref)
       index.each_value do |mc|
@@ -60,25 +62,36 @@ module IsoTerms
       end
     end
 
-    def extract_with_source(xml_path)
+    def extract_source_ref(xml_path)
+      return nil unless xml_path
+
       terms = extract_terms(xml_path)
-      return nil if terms.empty?
+      return terms.first.source_ref if terms.any?
 
-      [terms.first.source_ref, map_to_concepts(terms)]
+      std_ref_from_xml(xml_path)
     end
 
-    def build_concept_index(concepts)
-      index = {}
-      merge_concepts_into(index, concepts)
-      index
-    end
-
-    def merge_language(index, xml_path)
-      merge_concepts_into(index, extract_concepts(xml_path))
+    def std_ref_from_xml(xml_path)
+      doc = Nokogiri::XML(File.read(xml_path))
+      doc.remove_namespaces!
+      node = doc.at_xpath("//std-ref[@type='dated']") || doc.at_xpath("//std-ref")
+      node&.text&.gsub(/\s+/, " ")&.strip
     end
 
     def extract_concepts(xml_path)
       map_to_concepts(extract_terms(xml_path))
+    end
+
+    def extract_table_concepts(html_path, source_ref)
+      language = File.basename(html_path, ".html")
+      entries = table_term_entries(html_path)
+      mapper = TableTermMapper.new
+      entries.map { |entry| mapper.map(entry, language, source_ref) }
+    end
+
+    def table_term_entries(html_path)
+      tables = Obp::Access::TableMapper.new(source: File.read(html_path)).tables
+      Obp::Access::TableTermExtractor.new(tables:).entries
     end
 
     def extract_terms(xml_path)

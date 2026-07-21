@@ -89,8 +89,8 @@ RSpec.describe IsoTerms::Pipeline do
                  File.join(catalog_dir, IsoTerms::Catalog::METADATA_FILENAME))
   end
 
-  def stub_obp_access_response(xml)
-    allow(Obp::Access).to receive(:fetch).and_return(StubResponse.new(xml))
+  def stub_obp_access_response(xml, html = "<div class=\"sts-standard\"/>")
+    allow(Obp::Access).to receive(:fetch).and_return(StubResponse.new(xml, html))
   end
 
   def minimal_sts_xml
@@ -123,7 +123,7 @@ RSpec.describe IsoTerms::Pipeline do
     XML
   end
 
-  StubResponse = Struct.new(:xml) do
+  StubResponse = Struct.new(:xml, :html) do
     def to_xml(pretty: false)
       xml
     end
