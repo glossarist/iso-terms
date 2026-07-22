@@ -32,6 +32,8 @@ module IsoTerms
         return
       end
 
+      $stdout.sync = true
+      @build_start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       FileUtils.rm_rf(dataset_dir)
       writer = DatasetWriter.new(dataset_dir)
       puts "Building dataset from #{dirs.size} deliverables..."
@@ -49,9 +51,10 @@ module IsoTerms
       return if concepts.empty?
 
       identifier = parse_identifier(dir)
+      rewriter = SourceRewriter.new
       concepts.each do |mc|
         mc.data.id = ConceptId.new(identifier:, term_id: mc.data.id).to_s
-        SourceRewriter.new.rewrite_concept_in_place(mc)
+        rewriter.rewrite_concept_in_place(mc)
         writer.write(mc)
       end
       print_progress(index, total, dir, concepts.size)
@@ -83,9 +86,10 @@ module IsoTerms
     end
 
     def print_progress(index, total, dir, concept_count)
-      return unless (index % 100).zero?
+      return unless (index % 25).zero?
 
-      puts "[#{index}/#{total}] #{File.basename(dir)} — #{concept_count} concepts"
+      rate = (index / ([1, Process.clock_gettime(Process::CLOCK_MONOTONIC) - @build_start].max)).round
+      puts "[#{index}/#{total}] #{File.basename(dir)} — #{concept_count} concepts (#{rate}/s)"
     end
 
     def cached_deliverable_dirs
