@@ -21,7 +21,6 @@ module IsoTerms
   autoload :Selection,       "#{__dir__}/iso_terms/selection"
   autoload :SourceRef,       "#{__dir__}/iso_terms/source_ref"
   autoload :SourceRewriter,  "#{__dir__}/iso_terms/source_rewriter"
-  autoload :StandardKey,     "#{__dir__}/iso_terms/standard_key"
   autoload :TableTermMapper, "#{__dir__}/iso_terms/table_term_mapper"
   autoload :VERSION,         "#{__dir__}/iso_terms/version"
 end

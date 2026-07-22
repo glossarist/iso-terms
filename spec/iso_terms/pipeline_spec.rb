@@ -78,7 +78,7 @@ RSpec.describe IsoTerms::Pipeline do
 
       yaml_files = Dir.glob(File.join(tmpdir, "dataset", "*.yaml"))
       expect(yaml_files.size).to be_positive
-      expect(File.read(yaml_files.first)).to include("ISO-19101-1:2014:3.1")
+      expect(File.read(yaml_files.first)).to include("iso.19101-1.2014:3.1")
     end
 
     it "writes register.yaml at the dataset root" do

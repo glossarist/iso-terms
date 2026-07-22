@@ -93,14 +93,12 @@ ISO Open Data ──► catalog/  (metadata JSONL, ~50k deliverables)
     deliverable-selection priority rule (references > committee > default);
     the rest of the codebase accepts a `Selection` instance rather than
     re-encoding the rule.
-  - `standard_key.rb` — `IsoTerms::StandardKey` value object. Parses an ISO
-    reference (`"ISO 19101-1:2014"`, `"ISO/TS 19130-2:2014"`) into the
-    canonical key (`"19101-1:2014"`, `"TS-19130-2:2014"`). Raises
-    `StandardKey::ParseError` on unrecognized input.
   - `concept_id.rb` — `IsoTerms::ConceptId` value object. Pairs a
-    `StandardKey` with a term label (`"3.1"`) to form the full concept ID
-    (`"19101-1:2014:3.1"`); `file_safe` replaces colons with underscores
-    for filenames.
+    parsed `Pubid::Identifier` with a term label (`"3.1"`) to form
+    the full concept ID (`"iso.19101-1.2014:3.1"`); the standard
+    portion is the pubid `to_slug` form, the colon separates it from
+    the term id, and `file_safe` replaces the colon with an
+    underscore for filenames (`iso.19101-1.2014_3.1.yaml`).
   - `table_term_mapper.rb` — `IsoTerms::TableTermMapper` maps
     `Obp::Access::TableTermExtractor` entries (ISO 80000 quantity tables)
     to `Glossarist::ManagedConcept` localizations.
@@ -181,7 +179,7 @@ languages:, references:)` with `run` / `refresh(force:)` / `fetch` / `build`
 - One class per file under `lib/iso_terms/`, registered via `autoload` in
   `lib/iso_terms.rb` (alphabetical order).
 - Design: `Pipeline` is a thin composition root; domain rules live in value
-  objects (`Selection`, `StandardKey`, `ConceptId`) with parse/format
+  objects (`Selection`, `ConceptId`) with parse/format
   responsibilities and `to_s` / `file_safe` canonical forms. Follow this
   pattern instead of adding conditionals to the stage classes.
 - Stages print progress to stdout with `puts`; errors in the Fetcher are
@@ -203,10 +201,12 @@ languages:, references:)` with `run` / `refresh(force:)` / `fetch` / `build`
   lands on disk it is never fetched again. To re-fetch one deliverable,
   delete its directory under `cache/`; to re-fetch everything,
   `rake reset && rake fetch`.
-- Concept IDs are prefixed with the standard key for global uniqueness:
-  `ISO 19101-1:2014` term `3.1` → `19101-1:2014:3.1`, filename
-  `19101-1_2014_3.1.yaml` (colons → underscores). Do not change this scheme
-  casually — downstream consumers depend on it.
+- Concept IDs use `Pubid::Identifier#to_slug` for the standard portion,
+  with a colon separating it from the term id:
+  `ISO 19101-1:2014` term `3.1` → `iso.19101-1.2014:3.1`, filename
+  `iso.19101-1.2014_3.1.yaml` (colon → underscore for the on-disk
+  name). The slug form is shared with relaton/metanorma; do not
+  re-implement it locally.
 - Dataset snapshots are distributed as date-stamped zip archives
   (e.g. `20260618-isotc211-obp-terms.zip` at the repo root); `/dataset.zip`
   is gitignored.
