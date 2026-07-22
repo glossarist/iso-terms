@@ -70,8 +70,7 @@ classes above. Domain rules live in value objects:
 
 | `IsoTerms::Pipeline`      | Composition root. Owns the directory layout (`catalog/`, `cache/`, `dataset/`), constructs the three stage classes, and exposes `run` / `refresh` / `fetch` / `build` / `status`.
 | `IsoTerms::Selection`     | Value object. Encapsulates the deliverable-selection priority rule (references > committee > default).
-| `IsoTerms::StandardKey`   | Value object. Parses an ISO reference string (`"ISO 19101-1:2014"`) into the canonical key form (`"19101-1:2014"`).
-| `IsoTerms::ConceptId`     | Value object. Pairs a `StandardKey` with a term label (`"3.1"`) to form the full concept identifier (`"19101-1:2014:3.1"`).
+| `IsoTerms::ConceptId`     | Value object. Pairs a parsed `Pubid::Identifier` with a term label (`"3.1"`) to form the full concept identifier (`"iso.19101-1.2014:3.1"`). The standard portion is the pubid `to_slug` form; the colon separates it from the term id.
 | `IsoTerms::TableTermMapper` | Maps `Obp::Access::TableTermExtractor` entries (ISO 80000 quantity tables) to `Glossarist::ManagedConcept` localizations.
 |===
 
@@ -189,17 +188,17 @@ concept containing all language localizations:
 
 [source,yaml]
 ----
-# dataset/19101-1_2014_3.1.yaml
+# dataset/iso.19101-1.2014_3.1.yaml
 ---
-id: 19101-1:2014:3.1
+id: iso.19101-1.2014:3.1
 data:
-  identifier: 19101-1:2014:3.1
+  identifier: iso.19101-1.2014:3.1
   localized_concepts:
     eng: <uuid>
     fra: <uuid>
 status: valid
 ---
-id: 19101-1:2014:3.1
+id: iso.19101-1.2014:3.1
 data:
   language_code: eng
   terms:
@@ -209,7 +208,7 @@ data:
   definition:
     - content: reference model for geographic information
 ---
-id: 19101-1:2014:3.1
+id: iso.19101-1.2014:3.1
 data:
   language_code: fra
   terms:
@@ -223,13 +222,15 @@ data:
 [#concept-id-scheme]
 == Concept ID scheme
 
-Concept IDs are prefixed with the standard number for global uniqueness.
-Implemented by `IsoTerms::StandardKey` (parses the ISO reference) and
-`IsoTerms::ConceptId` (combines the standard key with the term label):
+Concept IDs combine a `Pubid::Identifier#to_slug` form with a
+colon-separated term label, so the standard portion is filename-safe
+and consistent with the broader pubid ecosystem (relaton, metanorma).
 
-- `ISO 19101-1:2014` term `3.1` → `19101-1:2014:3.1`
-- `ISO 6709:2008` term `3.1.1` → `6709:2008:3.1.1`
-- `ISO/TS 19130-2:2014` term `3.1` → `TS-19130-2:2014:3.1`
+- `ISO 19101-1:2014` term `3.1` → `iso.19101-1.2014:3.1`
+- `ISO 6709:2008` term `3.1.1` → `iso.6709.2008:3.1.1`
+- `ISO/TS 19130-2:2014` term `3.1` → `iso.ts.19130-2.2014:3.1`
+- `IEC 60601-1-11:2010` term `3.1` → `iec.60601-1-11.2010:3.1`
+- `ISO/IEC 12207:2017` term `3.1` → `iso-iec.12207.2017:3.1`
 
 == Known Gaps (ISO/TC 211)
 

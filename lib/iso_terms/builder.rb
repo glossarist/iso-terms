@@ -4,6 +4,7 @@ require "glossarist"
 require "glossarist/sts"
 require "nokogiri"
 require "obp/access"
+require "pubid"
 
 module IsoTerms
   class Builder
@@ -47,14 +48,19 @@ module IsoTerms
       concepts = extract_deliverable_concepts(dir)
       return if concepts.empty?
 
-      std_key = nil
+      identifier = parse_identifier(dir)
       concepts.each do |mc|
-        std_key ||= StandardKey.parse(extract_source_ref(Dir.glob(File.join(dir, "*.xml")).sort.first))
-        mc.data.id = ConceptId.new(standard_key: std_key, term_id: mc.data.id).to_s
+        mc.data.id = ConceptId.new(identifier:, term_id: mc.data.id).to_s
         SourceRewriter.new.rewrite_concept_in_place(mc)
         writer.write(mc)
       end
       print_progress(index, total, dir, concepts.size)
+    end
+
+    def parse_identifier(dir)
+      xml_path = Dir.glob(File.join(dir, "*.xml")).sort.first
+      source_ref = extract_source_ref(xml_path)
+      ConceptId.parse(source_ref, term_id: "").identifier
     end
 
     def extract_deliverable_concepts(dir)
@@ -84,32 +90,6 @@ module IsoTerms
 
     def cached_deliverable_dirs
       Dir.glob(File.join(cache_dir, "*")).select { |p| File.directory?(p) }
-    end
-
-    def merge_deliverable(collection, dir)
-      xml_files = Dir.glob(File.join(dir, "*.xml")).sort
-      return if xml_files.empty?
-
-      deliverable_name = File.basename(dir)
-      html_dir = html_root ? File.join(html_root, deliverable_name) : dir
-      html_files = Dir.glob(File.join(html_dir, "*.html")).sort
-
-      source_ref = extract_source_ref(xml_files.first)
-      return if source_ref.nil?
-
-      index = {}
-      xml_files.each { |path| merge_concepts_into(index, extract_concepts(path)) }
-      html_files.each do |path|
-        merge_concepts_into(index, extract_table_concepts(path, source_ref))
-      end
-
-      return if index.empty?
-
-      std_key = StandardKey.parse(source_ref)
-      index.each_value do |mc|
-        mc.data.id = ConceptId.new(standard_key: std_key, term_id: mc.data.id).to_s
-        collection.store(mc)
-      end
     end
 
     def extract_source_ref(xml_path)
