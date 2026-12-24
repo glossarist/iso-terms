@@ -2,7 +2,7 @@
 
 require "glossarist"
 require "glossarist/sts"
-require "nokogiri"
+require "moxml"
 require "obp/access"
 require "pubid"
 
@@ -106,9 +106,9 @@ module IsoTerms
     end
 
     def std_ref_from_xml(xml_path)
-      doc = Nokogiri::XML(File.read(xml_path))
-      doc.remove_namespaces!
-      node = doc.at_xpath("//std-ref[@type='dated']") || doc.at_xpath("//std-ref")
+      doc = Moxml.parse(File.read(xml_path))
+      node = doc.at_xpath("//*[local-name()='std-ref'][@type='dated']") ||
+             doc.at_xpath("//*[local-name()='std-ref']")
       node&.text&.gsub(/\s+/, " ")&.strip
     end
 
